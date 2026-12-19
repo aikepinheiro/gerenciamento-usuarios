@@ -1,0 +1,155 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Usuários</title>
+    <style>
+        :root {
+            --bg: #fff;
+            --fg: #111;
+            --muted: #666;
+            --line: #d4d4d4;
+        }
+        * { box-sizing: border-box; }
+        body {
+            margin: 2rem auto;
+            max-width: 720px;
+            padding: 0 1rem;
+            font: 14px/1.5 system-ui, -apple-system, sans-serif;
+            color: var(--fg);
+            background: var(--bg);
+        }
+        h1 { font-size: 1.25rem; margin: 0 0 1rem; font-weight: 600; }
+        form { display: flex; gap: .5rem; flex-wrap: wrap; margin-bottom: 1rem; }
+        input, button {
+            padding: .5rem .65rem;
+            border: 1px solid var(--line);
+            background: var(--bg);
+            color: var(--fg);
+            font: inherit;
+        }
+        button { cursor: pointer; background: var(--fg); color: var(--bg); border-color: var(--fg); }
+        button.ghost { background: var(--bg); color: var(--fg); border-color: var(--line); }
+        #status { min-height: 1.4em; color: var(--muted); margin-bottom: .75rem; }
+        table { width: 100%; border-collapse: collapse; }
+        th, td { border-bottom: 1px solid var(--line); padding: .55rem .4rem; text-align: left; }
+        th { font-weight: 600; }
+        .acoes { display: flex; gap: .4rem; justify-content: flex-end; }
+    </style>
+</head>
+<body>
+<h1>Usuários</h1>
+
+<form id="form-usuario">
+    <input type="hidden" id="usuario-id">
+    <input id="nome" type="text" placeholder="Nome" required>
+    <input id="email" type="email" placeholder="E-mail" required>
+    <button type="submit" id="btn-salvar">Salvar</button>
+    <button type="button" class="ghost" id="btn-cancelar" hidden>Cancelar</button>
+</form>
+
+<div id="status"></div>
+
+<table>
+    <thead>
+    <tr>
+        <th>ID</th>
+        <th>Nome</th>
+        <th>E-mail</th>
+        <th></th>
+    </tr>
+    </thead>
+    <tbody id="lista"></tbody>
+</table>
+
+<script>
+    const API = '/usuarios';
+    const form = document.getElementById('form-usuario');
+    const idInput = document.getElementById('usuario-id');
+    const nomeInput = document.getElementById('nome');
+    const emailInput = document.getElementById('email');
+    const btnSalvar = document.getElementById('btn-salvar');
+    const btnCancelar = document.getElementById('btn-cancelar');
+    const statusEl = document.getElementById('status');
+    const listaEl = document.getElementById('lista');
+
+    const setStatus = (msg) => { statusEl.textContent = msg; };
+
+    const resetForm = () => {
+        idInput.value = '';
+        form.reset();
+        btnSalvar.textContent = 'Salvar';
+        btnCancelar.hidden = true;
+    };
+
+    async function carregar() {
+        const res = await fetch(API);
+        if (!res.ok) return setStatus(`Erro ao listar (${res.status})`);
+        const usuarios = await res.json();
+        listaEl.innerHTML = '';
+
+        for (const u of usuarios) {
+            const tr = document.createElement('tr');
+            tr.innerHTML = `
+          <td>${u.id}</td>
+          <td></td>
+          <td></td>
+          <td>
+            <div class="acoes">
+              <button type="button" class="ghost" data-edit="${u.id}">Editar</button>
+              <button type="button" class="ghost" data-del="${u.id}">Excluir</button>
+            </div>
+          </td>
+        `;
+            tr.children[1].textContent = u.nome ?? '';
+            tr.children[2].textContent = u.email ?? '';
+            tr.querySelector('[data-edit]').onclick = () => {
+                idInput.value = u.id;
+                nomeInput.value = u.nome ?? '';
+                emailInput.value = u.email ?? '';
+                btnSalvar.textContent = 'Atualizar';
+                btnCancelar.hidden = false;
+            };
+            tr.querySelector('[data-del]').onclick = () => excluir(u.id);
+            listaEl.appendChild(tr);
+        }
+    }
+
+    async function excluir(id) {
+        const res = await fetch(`${API}/${id}`, { method: 'DELETE' });
+        if (res.status === 204 || res.ok) {
+            setStatus(`Usuário ${id} removido.`);
+            if (idInput.value === String(id)) resetForm();
+            carregar();
+        } else {
+            setStatus(`Falha ao excluir (${res.status})`);
+        }
+    }
+
+    form.onsubmit = async (e) => {
+        e.preventDefault();
+        const id = idInput.value;
+        const payload = { nome: nomeInput.value.trim(), email: emailInput.value.trim() };
+
+        const res = await fetch(id ? `${API}/${id}` : API, {
+            method: id ? 'PUT' : 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(payload)
+        });
+
+        if (res.ok) {
+            setStatus(id ? 'Usuário atualizado.' : 'Usuário criado.');
+            resetForm();
+            carregar();
+        } else {
+            const texto = await res.text();
+            setStatus(`Erro (${res.status}): ${texto || 'verifique os dados'}`);
+        }
+    };
+
+    btnCancelar.onclick = resetForm;
+    carregar();
+</script>
+</body>
+</html>

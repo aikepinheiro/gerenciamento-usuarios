@@ -6,6 +6,7 @@ import org.springframework.stereotype.Service;
 
 import java.util.List;
 
+
 @Service
 public class UsuarioService {
 
@@ -44,7 +45,15 @@ public class UsuarioService {
             usuario.setNome(dadosAtualizados.getNome());
         }
         if (dadosAtualizados.getEmail() != null && !dadosAtualizados.getEmail().isBlank()) {
-            usuario.setEmail(dadosAtualizados.getEmail());
+            String novoEmail = dadosAtualizados.getEmail().trim().toLowerCase();
+            String emailAtual = usuario.getEmail() == null ? "" : usuario.getEmail().trim().toLowerCase();
+
+            if (!novoEmail.equals(emailAtual)) {
+                if (usuarioRepository.existsByEmail(novoEmail)) {
+                    throw new IllegalArgumentException("Email já cadastrado");
+                }
+                usuario.setEmail(novoEmail);
+            }
         }
 
         return usuarioRepository.save(usuario);
